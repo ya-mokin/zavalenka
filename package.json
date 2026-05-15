@@ -1,0 +1,20 @@
+{
+  "name": "zavalinka",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w client",
+    "dev": "concurrently \"npm run dev -w server\" \"npm run dev -w client\"",
+    "test": "npm run test -w server",
+    "generate:words": "node server/scripts/generate-words.mjs",
+    "docker:build": "docker build -t zavalinka:latest .",
+    "docker:up": "docker compose up --build 2>/dev/null || docker-compose up --build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
