@@ -1,4 +1,4 @@
-import type { DictionaryDifficulty } from '@zavalinka/shared';
+import type { CustomWordEntry, DictionaryDifficulty, GameSettings } from '@zavalinka/shared';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -45,6 +45,44 @@ export function pickRandomWord(
     return { word: 'неологизм', rawDefinition: 'редк. новое или искусственно созданное слово.' };
   }
   return pick;
+}
+
+const MAX_CUSTOM_WORD_LEN = 64;
+const MAX_CUSTOM_DEF_LEN = 1200;
+const MAX_CUSTOM_POOL = 200;
+
+/** Нормализация списка своих слов; пустые определения отбрасываются. */
+export function normalizeCustomWordPool(raw: CustomWordEntry[] | undefined): CustomWordEntry[] {
+  if (!raw?.length) return [];
+  const seen = new Set<string>();
+  const out: CustomWordEntry[] = [];
+  for (const row of raw) {
+    const word = row.word.trim().slice(0, MAX_CUSTOM_WORD_LEN);
+    const definition = row.definition.trim().slice(0, MAX_CUSTOM_DEF_LEN);
+    if (!word || !definition) continue;
+    const k = word.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ word, definition });
+    if (out.length >= MAX_CUSTOM_POOL) break;
+  }
+  return out;
+}
+
+/** Слово для раунда: встроенный словарь или свой список. */
+export function pickWordForRound(settings: GameSettings, used: Set<string>): DictionaryEntry {
+  const mode = settings.wordSource ?? 'random';
+  if (mode !== 'custom') {
+    return pickRandomWord(settings.difficulty, used);
+  }
+  const pool = normalizeCustomWordPool(settings.customWordPool);
+  if (!pool.length) {
+    return pickRandomWord(settings.difficulty, used);
+  }
+  const available = pool.filter((e) => !used.has(e.word.toLowerCase()));
+  const pickList = available.length ? available : pool;
+  const entry = pickList[Math.floor(Math.random() * pickList.length)]!;
+  return { word: entry.word, rawDefinition: entry.definition };
 }
 
 /** Удаление помет, «см.», этимологии в скобках, лишних пробелов. */

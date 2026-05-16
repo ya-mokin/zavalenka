@@ -9,3 +9,6 @@ dist/
 !.env.example
 coverage/
 .vite/
+# Аудио не в репозитории — положите файл локально при необходимости
+/baraban_1995_hq.mp3
+client/public/audio/baraban_1995_hq.mp3

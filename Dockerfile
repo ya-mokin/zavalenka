@@ -17,6 +17,9 @@ RUN npm install
 # Пустое значение — клиент подключается к тому же origin (см. client/src/config.ts).
 ARG VITE_SOCKET_URL=
 ENV VITE_SOCKET_URL=$VITE_SOCKET_URL
+# Опционально: метка в футере (иначе версия из package.json + время сборки).
+ARG VITE_APP_BUILD=
+ENV VITE_APP_BUILD=$VITE_APP_BUILD
 
 RUN npm run build
 RUN npm prune --omit=dev

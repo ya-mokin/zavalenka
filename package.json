@@ -12,7 +12,11 @@
     "test": "npm run test -w server",
     "generate:words": "node server/scripts/generate-words.mjs",
     "docker:build": "docker build -t zavalinka:latest .",
-    "docker:up": "docker compose up --build 2>/dev/null || docker-compose up --build"
+    "docker:up": "docker compose up --build 2>/dev/null || docker-compose up --build",
+    "deploy:vm": "bash scripts/vm-docker-deploy.sh",
+    "deploy:cloud": "bash scripts/vm-docker-deploy.sh",
+    "stop:vm": "bash scripts/vm-docker-stop.sh",
+    "stop:cloud": "bash scripts/vm-docker-stop.sh"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

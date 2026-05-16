@@ -5,14 +5,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "80:8080"
     environment:
       PORT: "8080"
-      # Ссылка-приглашение в сокете (game:create). Подставьте URL, с которого игроки реально заходят.
-      PUBLIC_URL: "http://localhost:8080"
+      # Ссылка для приглашений (QR / join). Снаружи порт 80 → в контейнере 8080.
+      # Для продакшена задайте PUBLIC_URL в .env (публичный адрес игры).
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
       # Не задано — CORS «как у запроса» (удобно для localhost и доступа по LAN).
-      # CLIENT_ORIGIN: "http://localhost:8080"
+      # CLIENT_ORIGIN: "http://localhost"
       # OPENAI_API_KEY: ""
       # OPENAI_BASE_URL: "https://api.openai.com/v1"
       # OPENAI_MODEL: "gpt-4o-mini"

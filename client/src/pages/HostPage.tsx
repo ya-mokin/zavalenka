@@ -7,10 +7,10 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { hostStorageKey } from '../config';
 import { useCountdown } from '../hooks/useCountdown';
 import { useGameStore } from '../store/useGameStore';
-import { copyText, formatMs, getCurrentRound } from '../utils/game';
+import { copyText, formatMs, getCurrentRound, teamsSortedWithPlace } from '../utils/game';
 
 function Scoreboard({ snapshot }: { snapshot: PublicGameSnapshot }) {
-  const rows = [...snapshot.teams].sort((a, b) => b.score - a.score);
+  const rows = teamsSortedWithPlace(snapshot.teams);
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-800">
       <table className="w-full text-left text-sm">
@@ -22,9 +22,9 @@ function Scoreboard({ snapshot }: { snapshot: PublicGameSnapshot }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((t, i) => (
+          {rows.map((t) => (
             <tr key={t.id} className="border-t border-slate-800">
-              <td className="px-3 py-2 text-slate-500">{i + 1}</td>
+              <td className="px-3 py-2 text-slate-500">{t.place}</td>
               <td className="px-3 py-2">
                 <span className="mr-2 inline-block h-2 w-2 rounded-full align-middle" style={{ background: t.color }} />
                 {t.name}
@@ -122,8 +122,12 @@ export function HostPage() {
             className="w-full"
             onClick={async () => {
               const ok = await copyText(joinLink);
-              setCopied(ok);
-              setTimeout(() => setCopied(false), 2000);
+              if (ok) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              } else {
+                alert('Не удалось скопировать. Выделите ссылку выше и скопируйте вручную (Ctrl/Cmd+C).');
+              }
             }}
           >
             {copied ? 'Скопировано' : 'Скопировать ссылку'}
@@ -189,10 +193,9 @@ export function HostPage() {
                 <div className="text-3xl font-bold text-white">{round.word}</div>
                 <div className="text-lg font-mono text-indigo-200">{formatMs(timer)}</div>
               </div>
-              <ol className="list-decimal space-y-3 pl-5 text-slate-100">
+              <ol className="list-decimal space-y-3 pl-5 text-slate-100 marker:text-slate-400">
                 {(round.shuffledDefinitions ?? []).map((d) => (
                   <li key={String(d.id)} className="pl-1">
-                    <span className="text-slate-400">{d.displayIndex}. </span>
                     {d.text}
                   </li>
                 ))}
@@ -264,15 +267,15 @@ export function HostPage() {
 }
 
 function TopThree({ snapshot }: { snapshot: PublicGameSnapshot }) {
-  const top = [...snapshot.teams].sort((a, b) => b.score - a.score).slice(0, 3);
+  const top = teamsSortedWithPlace(snapshot.teams).slice(0, 3);
   return (
     <div className="grid gap-3 md:grid-cols-3">
-      {top.map((t, i) => (
+      {top.map((t) => (
         <div
           key={t.id}
-          className={`rounded-2xl border p-4 ${i === 0 ? 'border-amber-500/60 bg-amber-500/10' : 'border-slate-800 bg-slate-950/40'}`}
+          className={`rounded-2xl border p-4 ${t.place === 1 ? 'border-amber-500/60 bg-amber-500/10' : 'border-slate-800 bg-slate-950/40'}`}
         >
-          <div className="text-xs text-slate-400">{i + 1} место</div>
+          <div className="text-xs text-slate-400">{t.place} место</div>
           <div className="mt-1 text-lg font-semibold text-white">{t.name}</div>
           <div className="text-2xl font-bold text-indigo-200">{t.score}</div>
         </div>
@@ -293,7 +296,14 @@ function LobbyHost({
   return (
     <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/40 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold text-white">Лобби</h2>
+        <div>
+          <h2 className="text-xl font-semibold text-white">Лобби</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {snapshot.settings.wordSource === 'custom'
+              ? `Слова: свой список (${snapshot.settings.customWordPool?.length ?? 0})`
+              : 'Слова: случайные из словаря'}
+          </p>
+        </div>
         <PrimaryButton
           disabled={snapshot.teams.length < 2}
           onClick={() => void emitAck('game:start')}

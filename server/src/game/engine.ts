@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type {
   DefinitionId,
   GameSettings,
@@ -18,6 +19,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   voteSeconds: 45,
   difficulty: 'medium',
   maxRounds: 3,
+  wordSource: 'random',
+  customWordPool: [],
 };
 
 export function definitionIdForSubmission(teamId: string): DefinitionId {
@@ -31,6 +34,16 @@ export function isSubmissionId(id: DefinitionId): boolean {
 export function teamIdFromSubmissionId(id: DefinitionId): string | null {
   if (!isSubmissionId(id)) return null;
   return id.slice(4);
+}
+
+/** Копия массива в случайном порядке (Fisher–Yates, `crypto.randomInt`). */
+export function shuffleArray<T>(items: readonly T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
 }
 
 export function shuffleDefinitions(
@@ -48,14 +61,11 @@ export function shuffleDefinitions(
         text: s.text.trim(),
       })),
   ];
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  items.forEach((it, idx) => {
+  const shuffled = shuffleArray(items);
+  shuffled.forEach((it, idx) => {
     it.displayIndex = idx + 1;
   });
-  return items;
+  return shuffled;
 }
 
 export type ScoreRoundInput = {

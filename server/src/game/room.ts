@@ -12,10 +12,11 @@ import {
   computeRoundScoreDelta,
   DEFAULT_SETTINGS,
   definitionIdForSubmission,
+  shuffleArray,
   shuffleDefinitions,
   toPublicSnapshot,
 } from './engine.js';
-import { pickRandomWord, prepareDefinitionPipeline } from '../words/pipeline.js';
+import { pickWordForRound, normalizeCustomWordPool, prepareDefinitionPipeline } from '../words/pipeline.js';
 
 const genRoomCode = customAlphabet('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 5);
 const MAX_DEF_LEN = 280;
@@ -58,6 +59,15 @@ export class GameRoom {
     const hostToken = nanoid(24);
     const hostId = nanoid(12);
     const merged: GameSettings = { ...DEFAULT_SETTINGS, ...settings };
+    merged.wordSource = settings.wordSource ?? merged.wordSource ?? 'random';
+    if (merged.wordSource === 'custom') {
+      merged.customWordPool = normalizeCustomWordPool(settings.customWordPool);
+      if (!merged.customWordPool.length) {
+        throw new Error('В режиме «свой список» нужно хотя бы одно слово с непустым определением');
+      }
+    } else {
+      merged.customWordPool = [];
+    }
     const state: GameState = {
       roomCode,
       hostId,
@@ -139,7 +149,7 @@ export class GameRoom {
     const ownId = definitionIdForSubmission(teamId);
     const rounds = snap.rounds.map((r) => {
       if (!r.shuffledDefinitions) return r;
-      const filtered = r.shuffledDefinitions.filter((d) => d.id !== ownId).map((d, i) => ({
+      const filtered = shuffleArray(r.shuffledDefinitions.filter((d) => d.id !== ownId)).map((d, i) => ({
         ...d,
         displayIndex: i + 1,
       }));
@@ -184,6 +194,12 @@ export class GameRoom {
     if (this.state.status !== 'LOBBY') return { ok: false, error: 'Игра уже началась' };
     if (this.state.teams.length < MIN_TEAMS_TO_START) return { ok: false, error: 'Нужно минимум две команды' };
     if (this.state.paused) return { ok: false, error: 'Игра на паузе' };
+    if (
+      (this.state.settings.wordSource ?? 'random') === 'custom' &&
+      !normalizeCustomWordPool(this.state.settings.customWordPool).length
+    ) {
+      return { ok: false, error: 'Пустой список своих слов — создайте игру заново с непустым списком' };
+    }
     this.state.currentRound = 1;
     this.state.rounds = [];
     await this.pushNewRound(1);
@@ -194,7 +210,7 @@ export class GameRoom {
   }
 
   private async pushNewRound(num: number): Promise<void> {
-    const entry = pickRandomWord(this.state.settings.difficulty, this.usedWords);
+    const entry = pickWordForRound(this.state.settings, this.usedWords);
     this.usedWords.add(entry.word.toLowerCase());
     const prep = await prepareDefinitionPipeline(entry.word, entry.rawDefinition);
     const round: Round = {
@@ -288,13 +304,23 @@ export class GameRoom {
 
   updateSettings(patch: Partial<GameSettings>): { ok: true } | { ok: false; error: string } {
     if (this.state.status !== 'LOBBY') return { ok: false, error: 'Настройки можно менять только в лобби' };
-    this.state.settings = {
+    const next: GameSettings = {
       ...this.state.settings,
       ...patch,
       inputSeconds: clamp(patch.inputSeconds ?? this.state.settings.inputSeconds, 20, 600),
       voteSeconds: clamp(patch.voteSeconds ?? this.state.settings.voteSeconds, 15, 300),
       maxRounds: clamp(patch.maxRounds ?? this.state.settings.maxRounds, 0, 50),
     };
+    if (patch.customWordPool !== undefined) {
+      next.customWordPool = normalizeCustomWordPool(patch.customWordPool);
+    }
+    if (patch.wordSource === 'random') {
+      next.customWordPool = [];
+    }
+    if ((next.wordSource ?? 'random') === 'custom' && !normalizeCustomWordPool(next.customWordPool).length) {
+      return { ok: false, error: 'В режиме «свой список» нужны слова с определениями' };
+    }
+    this.state.settings = next;
     this.broadcast();
     return { ok: true };
   }

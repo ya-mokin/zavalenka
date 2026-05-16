@@ -7,12 +7,25 @@ export type GameStatus =
 
 export type DictionaryDifficulty = 'easy' | 'medium' | 'hard';
 
+/** Откуда брать слова для раундов. */
+export type WordSourceMode = 'random' | 'custom';
+
+/** Своя пара «слово — словарное толкование» для режима `custom`. */
+export type CustomWordEntry = {
+  word: string;
+  definition: string;
+};
+
 export type GameSettings = {
   inputSeconds: number;
   voteSeconds: number;
   difficulty: DictionaryDifficulty;
   /** Сколько раундов до автоматического завершения (0 = только вручную / «Завершить игру»). */
   maxRounds: number;
+  /** По умолчанию `random` — встроенный словарь. */
+  wordSource?: WordSourceMode;
+  /** Свои слова с определениями при `wordSource === 'custom'`. */
+  customWordPool?: CustomWordEntry[];
 };
 
 export type Team = {
